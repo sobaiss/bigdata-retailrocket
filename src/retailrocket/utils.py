@@ -33,11 +33,14 @@ class Timer:
 
 
 def save_json(obj: object, path: Path) -> None:
+    """Écrit `obj` en JSON lisible (UTF-8) ; les types non sérialisables
+    (dates, chemins…) sont convertis en texte via default=str."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(obj, f, indent=2, ensure_ascii=False, default=str)
 
 
 def load_json(path: Path) -> object:
+    """Relit un fichier JSON écrit par save_json."""
     with open(path, encoding="utf-8") as f:
         return json.load(f)

@@ -18,6 +18,8 @@ interaction**. Le score sert à prioriser les relances (e-mails, retargeting) et
 Le rapport complet est dans [`reports/rapport.pdf`](reports/rapport.pdf).
 Le support de présentation (15 diapositives) est dans [`reports/presentation.pdf`](reports/presentation.pdf)
 (version PowerPoint : `reports/presentation.pptx`).
+L'architecture du code et les explications détaillées des parties clés (variables
+sans fuite, réglage, métriques distribuées) sont dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Données
 
@@ -69,6 +71,7 @@ Tests : `make test`. Lint : `make lint`.
 │   ├── raw/                 <- CSV Kaggle (immuables)
 │   ├── interim/             <- Parquet nettoyés (events partitionné par mois)
 │   └── processed/           <- table d'apprentissage (pairs, partitionnée par split)
+├── docs/ARCHITECTURE.md     <- architecture du code, explications détaillées
 ├── models/                  <- PipelineModel Spark sérialisés
 ├── reports/
 │   ├── figures/             <- figures générées

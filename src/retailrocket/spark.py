@@ -42,7 +42,8 @@ def get_spark(app_name: str = "retailrocket", driver_memory: str | None = None) 
     """Retourne (ou crée) une SparkSession locale configurée pour le projet.
 
     Les paramètres peuvent être surchargés par variables d'environnement :
-    ``SPARK_MASTER`` (défaut ``local[*]``), ``SPARK_DRIVER_MEMORY`` (défaut ``8g``).
+    ``SPARK_MASTER`` (défaut ``local[*]``), ``SPARK_DRIVER_MEMORY`` (défaut ``8g``),
+    ``SPARK_SHUFFLE_PARTITIONS`` (défaut ``64``), ``SPARK_CHECKPOINT_DIR``.
     """
     _ensure_java_home()
     master = os.environ.get("SPARK_MASTER", "local[*]")
@@ -51,8 +52,12 @@ def get_spark(app_name: str = "retailrocket", driver_memory: str | None = None) 
         SparkSession.builder.appName(app_name)
         .master(master)
         .config("spark.driver.memory", driver_memory)
+        # Fuseau UTC : heures, jours et dates de découpage ne dépendent pas de la machine
         .config("spark.sql.session.timeZone", "UTC")
+        # 64 partitions de shuffle (au lieu de 200) : adapté à ~2,7 M événements en local
         .config("spark.sql.shuffle.partitions", os.environ.get("SPARK_SHUFFLE_PARTITIONS", "64"))
+        # Adaptive Query Execution : fusionne les petites partitions, choisit les
+        # jointures broadcast à l'exécution selon la taille réelle des données
         .config("spark.sql.adaptive.enabled", "true")
         .config("spark.ui.showConsoleProgress", "false")
         # Les algorithmes itératifs (GBT) accumulent des fichiers de shuffle sur disque :

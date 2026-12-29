@@ -43,6 +43,7 @@ from retailrocket.utils import Timer, load_json, logger, save_json
 MODELS = ["logreg", "rf", "gbt"]
 BASELINES = ["majority", "cart_rule"]
 
+# Libellés lisibles des variables pour les figures d'importance
 FEATURE_LABELS = {
     "log_p_n_views": "Vues du produit par le visiteur",
     "log_p_n_carts": "Ajouts au panier du produit",
@@ -76,13 +77,20 @@ FEATURE_LABELS = {
 
 
 def feature_names(df, col: str = "raw_features") -> list[str]:
-    """Noms des composantes du vecteur, lus dans les métadonnées du VectorAssembler."""
+    """Noms des composantes du vecteur, lus dans les métadonnées du VectorAssembler.
+
+    Le VectorAssembler range dans le schéma (clé « ml_attr ») le nom et la
+    position de chaque composante, groupés par type (numeric, binary…). Les
+    remettre à plat et trier par indice donne le nom de la i-ème importance ou
+    du i-ème coefficient, y compris les colonnes one-hot de la catégorie.
+    """
     attrs = df.schema[col].metadata["ml_attr"]["attrs"]
     flat = [a for group in attrs.values() for a in group]
     return [a["name"] for a in sorted(flat, key=lambda a: a["idx"])]
 
 
 def pretty(name: str) -> str:
+    """Libellé d'affichage d'une composante (les one-hot gardent leur catégorie)."""
     if name.startswith("item_root_cat_ohe_"):
         return f"Catégorie racine = {name.rsplit('_', 1)[-1]}"
     return FEATURE_LABELS.get(name, name)
@@ -307,6 +315,13 @@ def plot_threshold(res: dict, name: str, val_threshold: float) -> None:
 # Analyse des erreurs
 # ----------------------------------------------------------------------------
 def error_analysis(pred, threshold: float) -> dict:
+    """Où le modèle se trompe-t-il ? Deux vues, toutes deux agrégées par Spark.
+
+    * segments : rappel et précision par sous-population (avec / sans panier,
+      visiteur connu / nouveau, nombre de vues…) ;
+    * profils  : moyenne de quelques variables pour chaque case de la matrice
+      de confusion (TP, FP, FN, TN), pour décrire un faux positif « typique ».
+    """
     p = pred.withColumn("pred", (F.col(SCORE) >= threshold).cast("int"))
     segments = {
         "panier": F.when(F.col("p_has_cart") == 1, "avec panier").otherwise("sans panier"),
@@ -369,6 +384,7 @@ def error_analysis(pred, threshold: float) -> dict:
 
 # ----------------------------------------------------------------------------
 def write_markdown(results: dict, train_info: dict, best: str) -> None:
+    """Tableau récapitulatif reports/metrics/results.md (repris dans le rapport)."""
     lines = [
         "| Méthode | AUC-PR | AP | AUC-ROC | Précision | Rappel | F1 | Accuracy | P@100 | P@1000 "
         "| Entraînement (s) | Réglage (s) |",
@@ -391,6 +407,7 @@ def write_markdown(results: dict, train_info: dict, best: str) -> None:
 
 
 def run(spark) -> dict:
+    """Évalue baselines et modèles sur le test, trace les figures, écrit les JSON."""
     test = spark.read.parquet(str(config.PAIRS_PARQUET)).filter("split = 'test'").cache()
     n_test = test.count()
     prevalence = test.agg(F.avg(LABEL)).first()[0]
@@ -401,11 +418,18 @@ def run(spark) -> dict:
     importances: dict = {}
     preds: dict = {}
 
+    # Les baselines sont exprimées comme des scores, ce qui permet de leur
+    # appliquer exactement le même code d'évaluation que les modèles :
+    #   majority  : score 0 partout -> ne prédit jamais d'achat ;
+    #   cart_rule : score = 1 si le produit a été mis au panier, 0 sinon.
     results["majority"] = evaluate_scores(test.withColumn(SCORE, F.lit(0.0)), threshold=0.5)
     results["cart_rule"] = evaluate_scores(
         test.withColumn(SCORE, F.col("p_has_cart").cast("double")), threshold=0.5
     )
 
+    # Colonnes conservées dans les prédictions mises en cache : le score, la
+    # cible et les seules variables utiles à l'analyse des erreurs (on évite de
+    # garder en mémoire les vecteurs de variables, volumineux).
     keep = [
         "visitorid",
         "itemid",
@@ -433,7 +457,8 @@ def run(spark) -> dict:
         with Timer(f"{m} inference") as t_inf:
             transformed = model.transform(test)
             pred = with_positive_score(transformed).select(*keep).cache()
-            pred.count()
+            pred.count()  # action qui force le calcul : c'est elle qui est chronométrée
+        # Seuil appris sur la validation à l'entraînement (jamais réglé sur le test)
         res = evaluate_scores(pred, threshold=info["threshold"])
         res["inference_time_s"] = t_inf.elapsed
         results[m] = res
@@ -441,6 +466,8 @@ def run(spark) -> dict:
 
         names = feature_names(transformed)
         clf = model.stages[-1]
+        # Importance : coefficients (variables standardisées, donc comparables)
+        # pour la logistique, réduction d'impureté normalisée pour les arbres.
         if m == "logreg":
             coefs = clf.coefficients.toArray().tolist()
             imp = sorted(zip(names, coefs, strict=True), key=lambda t: -abs(t[1]))
@@ -450,6 +477,8 @@ def run(spark) -> dict:
         importances[m] = imp
         logger.info("[%s] test AUC-PR=%.4f F1=%.4f", m, res["auc_pr"], res["f1"])
 
+    # Modèle mis en avant dans les figures et l'analyse d'erreurs : meilleure
+    # AUC-PR. C'est la comparaison finale ; aucun paramètre n'est ajusté ici.
     best = max((m for m in MODELS if m in results), key=lambda m: results[m]["auc_pr"])
     errors = error_analysis(preds[best], results[best]["threshold"])
 

@@ -30,6 +30,10 @@ VAL_FRACTION = 0.15
 
 
 def load_train(spark, sample: float | None = None):
+    """Charge le train temporel, ajoute les poids et le coupe en fit / validation.
+
+    Les deux parties sont mises en cache : le réglage les relit des dizaines de fois.
+    """
     df = spark.read.parquet(str(config.PAIRS_PARQUET)).filter("split = 'train'")
     if sample:
         df = df.sample(fraction=sample, seed=config.SEED)
@@ -39,12 +43,18 @@ def load_train(spark, sample: float | None = None):
 
 
 def param_name(p) -> str:
+    """Nom court d'un paramètre MLlib (« maxDepth » plutôt que l'objet Param)."""
     return p.name
 
 
 def train_one(spec, fit, val, folds: int, parallelism: int) -> dict:
+    """Règle, ré-entraîne et sauvegarde un modèle ; écrit train_<nom>.json."""
+    # `parallelism` = nombre de combinaisons de la grille entraînées en même temps
+    # (threads côté driver). Le GBT impose 1 (voir pipelines.model_specs).
     if spec.max_parallelism is not None:
         parallelism = min(parallelism, spec.max_parallelism)
+    # Critère de sélection : AUC-PR (adaptée au fort déséquilibre). L'évaluateur
+    # accepte le vecteur de probabilités et en lit la composante de la classe 1.
     evaluator = BinaryClassificationEvaluator(
         rawPredictionCol="probability", labelCol=LABEL, metricName="areaUnderPR"
     )
@@ -76,6 +86,8 @@ def train_one(spec, fit, val, folds: int, parallelism: int) -> dict:
     )
     with Timer(f"{spec.name} tuning") as t_tune:
         tuned = tuner.fit(fit)
+    # Score de chaque combinaison, dans l'ordre de la grille : moyenne sur les
+    # plis (CrossValidator.avgMetrics) ou score sur la part 20 % (TVS).
     scores = tuned.avgMetrics if spec.tuner == "cv" else tuned.validationMetrics
     grid_results = [
         {**{param_name(p): v for p, v in pm.items()}, "auc_pr": s}
@@ -84,11 +96,16 @@ def train_one(spec, fit, val, folds: int, parallelism: int) -> dict:
     best_idx = max(range(len(scores)), key=scores.__getitem__)
     best_params = spec.grid[best_idx]
 
-    # Ré-entraînement du meilleur modèle : temps d'entraînement comparable
+    # Ré-entraînement du meilleur modèle sur tout « fit », seul et chronométré :
+    # pendant le réglage, plusieurs fits tournent en parallèle et leur durée
+    # individuelle n'est pas comparable d'un modèle à l'autre.
     with Timer(f"{spec.name} fit") as t_fit:
         model = spec.pipeline.fit(fit, params=best_params)
     model.write().overwrite().save(str(config.MODELS_DIR / spec.name))
 
+    # Seuil de décision : le score qui maximise le F1 sur la validation (le seuil
+    # par défaut de 0,5 n'a pas de sens avec des classes pondérées). Le test
+    # n'intervient jamais ici.
     val_pred = with_positive_score(model.transform(val)).cache()
     thr, val_f1 = best_f1_threshold(val_pred)
     val_auc = auc_scores(val_pred)
@@ -101,6 +118,7 @@ def train_one(spec, fit, val, folds: int, parallelism: int) -> dict:
         "tuner": "CrossValidator" if spec.tuner == "cv" else "TrainValidationSplit",
         "grid": grid_results,
         "best_params": {param_name(p): v for p, v in best_params.items()},
+        # Paramètres fixés à la main (hors grille), pour la traçabilité
         "fixed_params": {
             p.name: clf.getOrDefault(p)
             for p in clf.params

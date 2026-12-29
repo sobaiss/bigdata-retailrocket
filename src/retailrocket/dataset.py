@@ -84,6 +84,13 @@ def download_main() -> None:
 # Lecture brute
 # ----------------------------------------------------------------------------
 def read_raw(spark: SparkSession) -> tuple[DataFrame, DataFrame, DataFrame]:
+    """Lit les CSV bruts avec un schéma explicite.
+
+    Un schéma fourni évite l'inférence (une passe complète sur ~2,7 M lignes
+    d'événements et ~20 M lignes de propriétés) et garantit les types : un
+    champ mal formé devient NULL au lieu de faire basculer la colonne en texte.
+    Les propriétés sont réparties sur deux fichiers, lus en un seul DataFrame.
+    """
     raw = config.RAW_DATA_DIR
     events = spark.read.csv(str(raw / "events.csv"), header=True, schema=EVENTS_SCHEMA)
     props = spark.read.csv(
@@ -96,6 +103,7 @@ def read_raw(spark: SparkSession) -> tuple[DataFrame, DataFrame, DataFrame]:
 
 
 def null_counts(df: DataFrame) -> dict[str, int]:
+    """Nombre de valeurs nulles par colonne, calculé en une seule agrégation."""
     row = df.select([F.sum(F.col(c).isNull().cast("long")).alias(c) for c in df.columns]).first()
     return {c: int(row[c] or 0) for c in df.columns}
 
@@ -104,6 +112,11 @@ def null_counts(df: DataFrame) -> dict[str, int]:
 # Nettoyage
 # ----------------------------------------------------------------------------
 def clean_events(events: DataFrame, quality: dict) -> DataFrame:
+    """Nettoie le journal d'événements et consigne chaque étape dans `quality`.
+
+    Chaque étape compte ce qu'elle retire : le rapport de qualité
+    (data_quality.json) documente ainsi toutes les décisions de nettoyage.
+    """
     q: dict = {}
     q["raw_rows"] = events.count()
     q["null_counts"] = null_counts(events)
@@ -152,6 +165,10 @@ def clean_events(events: DataFrame, quality: dict) -> DataFrame:
     q["outlier_events_removed"] = int(o["events"] or 0)
     q["outlier_transactions_removed"] = int(o["tx"] or 0)
 
+    # left_anti : garde les événements dont le visiteur N'EST PAS dans la liste
+    # des visiteurs aberrants. Cette liste est petite (quelques dizaines d'ids) :
+    # broadcast la copie sur chaque exécuteur et évite un shuffle des événements.
+    # On ajoute aussi `ts` (horodatage lisible) et `event_date` (jour UTC).
     clean = (
         dedup.join(F.broadcast(outliers.select("visitorid")), "visitorid", "left_anti")
         .withColumn("ts", F.timestamp_millis("timestamp"))
@@ -169,6 +186,7 @@ def clean_events(events: DataFrame, quality: dict) -> DataFrame:
 
 
 def clean_item_properties(props: DataFrame, quality: dict) -> DataFrame:
+    """Propriétés produit : lignes sans clé retirées, doublons exacts supprimés."""
     q: dict = {}
     q["raw_rows"] = props.count()
     q["null_counts"] = null_counts(props)
@@ -184,6 +202,7 @@ def clean_item_properties(props: DataFrame, quality: dict) -> DataFrame:
 
 
 def clean_category_tree(cats: DataFrame, quality: dict) -> DataFrame:
+    """Arbre des catégories : une ligne par catégorie (parentid NULL = racine)."""
     q = {
         "rows": cats.count(),
         "roots": cats.filter(F.col("parentid").isNull()).count(),
@@ -196,6 +215,7 @@ def clean_category_tree(cats: DataFrame, quality: dict) -> DataFrame:
 
 
 def run(spark: SparkSession) -> dict:
+    """Pipeline complet : téléchargement si besoin, nettoyage, écriture Parquet."""
     download()
     events, props, cats = read_raw(spark)
     quality: dict = {}
@@ -213,9 +233,11 @@ def run(spark: SparkSession) -> dict:
         )
     with Timer("item_properties"):
         pr = clean_item_properties(props, quality)
+        # Repartition par itemid : les lectures suivantes regroupent par produit
         pr.repartition(16, "itemid").write.mode("overwrite").parquet(str(config.ITEM_PROPS_PARQUET))
     with Timer("category_tree"):
         ct = clean_category_tree(cats, quality)
+        # Table minuscule (~1 700 lignes) : un seul fichier suffit
         ct.coalesce(1).write.mode("overwrite").parquet(str(config.CATEGORY_TREE_PARQUET))
 
     save_json(quality, config.METRICS_DIR / "data_quality.json")

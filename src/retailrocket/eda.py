@@ -23,6 +23,7 @@ from retailrocket.utils import logger, save_json
 
 
 def events_overview(ev, stats):
+    """Volumes globaux, entonnoir vue -> panier -> achat, figure par type."""
     by_type = {r["event"]: r["count"] for r in ev.groupBy("event").count().collect()}
     stats["events_by_type"] = by_type
     stats["n_events"] = sum(by_type.values())
@@ -65,6 +66,7 @@ def events_overview(ev, stats):
 
 
 def daily_activity(ev, stats):
+    """Séries quotidiennes par type d'événement, avec la zone tampon du découpage."""
     daily = (
         ev.groupBy("event_date")
         .agg(
@@ -105,6 +107,7 @@ def daily_activity(ev, stats):
 
 
 def hourly_patterns(ev, stats):
+    """Volume de vues et taux d'achat par heure de la journée (UTC)."""
     h = (
         ev.withColumn("h", F.hour("ts"))
         .groupBy("h")
@@ -130,6 +133,7 @@ def hourly_patterns(ev, stats):
 
 
 def visitor_item_distributions(ev, stats):
+    """Activité des visiteurs (loi de puissance) et concentration des vues produits."""
     per_v = ev.groupBy("visitorid").agg(F.count("*").alias("n"))
     per_i = ev.filter("event='view'").groupBy("itemid").agg(F.count("*").alias("n"))
     qv = per_v.select(F.percentile_approx("n", [0.5, 0.75, 0.9, 0.99], 100000)).first()[0]
@@ -140,7 +144,9 @@ def visitor_item_distributions(ev, stats):
 
     # Distribution (log-log) du nombre d'événements par visiteur
     hv = per_v.groupBy("n").count().orderBy("n").collect()
-    # Courbe de concentration des vues sur les produits
+    # Courbe de concentration des vues sur les produits. On rapatrie un seul
+    # entier par produit vu (moins de 235 000 valeurs) : la somme cumulée se fait ensuite
+    # en Python, ce qui reste léger.
     items_sorted = per_i.orderBy(F.desc("n")).select("n").collect()
     counts = [r["n"] for r in items_sorted]
     total = sum(counts)
@@ -176,6 +182,7 @@ def visitor_item_distributions(ev, stats):
 
 
 def time_to_purchase(ev, stats):
+    """Délai entre la 1re interaction d'un couple et son achat (justifie l'horizon de 7 j)."""
     pairs = (
         ev.groupBy("visitorid", "itemid")
         .agg(
@@ -190,7 +197,8 @@ def time_to_purchase(ev, stats):
         zip(["p50", "p75", "p90", "p95", "p99"], q, strict=True)
     )
     stats["share_purchases_within_7d"] = hours.filter(F.col("h") <= 24 * 7).count() / hours.count()
-    # histogramme en échelle log (buckets log10 des minutes)
+    # Histogramme en échelle log : case b = floor(4·log10(minutes)), soit 4 cases
+    # par décade. greatest(·, 0.1) évite log10(0) pour un achat immédiat.
     hist = (
         hours.select(F.floor(F.log10(F.greatest(F.col("h") * 60, F.lit(0.1))) * 4).alias("b"))
         .groupBy("b")
@@ -225,6 +233,10 @@ def time_to_purchase(ev, stats):
 
 
 def pairs_analysis(pairs, stats):
+    """Taux d'achat des couples selon quelques variables clés, et déséquilibre.
+
+    Calculé sur le train uniquement, pour ne rien apprendre du test.
+    """
     splits = (
         pairs.groupBy("split").agg(F.count("*").alias("n"), F.sum(LABEL).alias("pos")).collect()
     )
@@ -234,6 +246,7 @@ def pairs_analysis(pairs, stats):
     tr = pairs.filter("split='train'")
 
     def rate_by(expr, name, labels_fn=str):
+        """(libellé, effectif, taux d'achat) pour chaque valeur de `expr`."""
         rows = (
             tr.groupBy(expr.alias("k"))
             .agg(F.count("*").alias("n"), F.avg(LABEL).alias("r"))
@@ -290,6 +303,7 @@ def pairs_analysis(pairs, stats):
 
 
 def run(spark) -> dict:
+    """Enchaîne les analyses ; les événements, relus par chaque étape, sont en cache."""
     ev = spark.read.parquet(str(config.EVENTS_PARQUET)).cache()
     pairs = spark.read.parquet(str(config.PAIRS_PARQUET))
     stats: dict = {}

@@ -29,8 +29,9 @@ from retailrocket.features import (
     OTHER_NUMERIC_FEATURES,
 )
 
-WEIGHT = "class_weight"
-FEATURES = "features"
+# Noms des colonnes créées par les Pipelines
+WEIGHT = "class_weight"  # poids d'échantillon (rééquilibrage des classes)
+FEATURES = "features"  # vecteur standardisé (régression logistique seulement)
 
 
 def feature_input_columns() -> list[str]:
@@ -43,9 +44,18 @@ def feature_input_columns() -> list[str]:
 
 
 def preprocessing_stages() -> list:
-    """Étapes communes : log1p des comptages, encodage one-hot, assemblage."""
+    """Étapes communes : log1p des comptages, encodage one-hot, assemblage.
+
+    Ces étapes font partie du Pipeline : elles sont apprises sur le jeu
+    d'entraînement (vocabulaire du StringIndexer) et rejouées à l'identique sur
+    le test, ce qui évite toute fuite par le prétraitement.
+    """
+    # log1p écrase la longue traîne des comptages (quelques visiteurs ou produits
+    # cumulent des milliers d'événements) ; GREATEST(x, 0) protège de valeurs < 0.
     log_exprs = ", ".join(f"log1p(GREATEST({c}, 0)) AS log_{c}" for c in COUNT_FEATURES)
     log_tf = SQLTransformer(statement=f"SELECT *, {log_exprs} FROM __THIS__")
+    # Catégorie racine (texte) -> indice -> vecteur one-hot. handleInvalid="keep"
+    # réserve un indice aux catégories inconnues à l'apprentissage (vues au test).
     indexers = [
         StringIndexer(inputCol=c, outputCol=f"{c}_idx", handleInvalid="keep")
         for c in CATEGORICAL_FEATURES
@@ -55,6 +65,8 @@ def preprocessing_stages() -> list:
         outputCols=[f"{c}_ohe" for c in CATEGORICAL_FEATURES],
         handleInvalid="keep",
     )
+    # Concatène toutes les variables en un seul vecteur `raw_features` (54
+    # composantes), format d'entrée attendu par les classifieurs MLlib.
     assembler = VectorAssembler(
         inputCols=feature_input_columns(), outputCol="raw_features", handleInvalid="keep"
     )
@@ -62,7 +74,12 @@ def preprocessing_stages() -> list:
 
 
 def add_class_weights(df: DataFrame) -> tuple[DataFrame, float]:
-    """Pondération « balanced » : w_c = N / (2 * N_c). Retourne aussi w_pos."""
+    """Pondération « balanced » : w_c = N / (2 * N_c). Retourne aussi w_pos.
+
+    Avec 0,8 % de positifs, w_pos ≈ 62 et w_neg ≈ 0,5 : chaque classe pèse alors
+    autant dans la fonction de perte, sans dupliquer ni supprimer de lignes
+    (contrairement au sur- ou sous-échantillonnage).
+    """
     pos_rate = df.agg(F.avg(LABEL)).first()[0]
     w_pos = 0.5 / pos_rate
     w_neg = 0.5 / (1.0 - pos_rate)
@@ -73,6 +90,8 @@ def add_class_weights(df: DataFrame) -> tuple[DataFrame, float]:
 
 @dataclass
 class ModelSpec:
+    """Tout ce qu'il faut pour régler et entraîner un modèle."""
+
     name: str
     label: str
     pipeline: Pipeline
@@ -83,9 +102,13 @@ class ModelSpec:
 
 
 def model_specs() -> dict[str, ModelSpec]:
+    """Les trois modèles comparés, avec leur Pipeline et leur grille de réglage."""
     pre = preprocessing_stages()
 
-    # 1) Régression logistique (modèle linéaire, variables standardisées)
+    # 1) Régression logistique (modèle linéaire, variables standardisées).
+    # La standardisation est faite explicitement par StandardScaler (d'où
+    # standardization=False) ; regParam = force de la régularisation,
+    # elasticNetParam = mélange L2 (0) / L1 (1).
     scaler = StandardScaler(inputCol="raw_features", outputCol=FEATURES, withMean=True)
     lr = LogisticRegression(
         featuresCol=FEATURES, labelCol=LABEL, weightCol=WEIGHT, maxIter=100, standardization=False
@@ -97,7 +120,8 @@ def model_specs() -> dict[str, ModelSpec]:
         .build()
     )
 
-    # 2) Forêt aléatoire (bagging d'arbres)
+    # 2) Forêt aléatoire (bagging d'arbres). Les arbres n'ont pas besoin de
+    # variables standardisées : ils lisent directement `raw_features`.
     rf = RandomForestClassifier(
         featuresCol="raw_features",
         labelCol=LABEL,
@@ -111,7 +135,8 @@ def model_specs() -> dict[str, ModelSpec]:
         ParamGridBuilder().addGrid(rf.numTrees, [50, 100]).addGrid(rf.maxDepth, [8, 12, 16]).build()
     )
 
-    # 3) Gradient-Boosted Trees (boosting d'arbres)
+    # 3) Gradient-Boosted Trees (boosting d'arbres) : maxIter = nombre d'arbres
+    # ajoutés successivement, chacun corrigeant les erreurs des précédents.
     gbt = GBTClassifier(
         featuresCol="raw_features",
         labelCol=LABEL,
@@ -149,4 +174,5 @@ def model_specs() -> dict[str, ModelSpec]:
 
 
 def classifier_of(spec: ModelSpec):
+    """Dernière étape du Pipeline : le classifieur lui-même."""
     return spec.pipeline.getStages()[-1]

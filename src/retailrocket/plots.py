@@ -64,10 +64,12 @@ plt.rcParams.update(
 
 
 def new_fig(w: float = 7, h: float = 4, **kw):
+    """Figure matplotlib aux dimensions données (pouces), style du module appliqué."""
     return plt.subplots(figsize=(w, h), **kw)
 
 
 def save(fig, name: str, directory: Path = FIGURES_DIR) -> Path:
+    """Enregistre la figure en PNG (200 dpi) puis la ferme pour libérer la mémoire."""
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{name}.png"
     fig.savefig(path)
@@ -76,6 +78,7 @@ def save(fig, name: str, directory: Path = FIGURES_DIR) -> Path:
 
 
 def fmt_thousands(x, _pos=None) -> str:
+    """Formateur d'axe : 1 500 -> « 2 k », 2 300 000 -> « 2.3 M »."""
     if abs(x) >= 1e6:
         return f"{x / 1e6:.1f} M".replace(".0 ", " ")
     if abs(x) >= 1e3:

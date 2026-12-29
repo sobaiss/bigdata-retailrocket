@@ -20,11 +20,16 @@ SCORE = "score"
 
 
 def with_positive_score(pred: DataFrame, prob_col: str = "probability") -> DataFrame:
-    """Ajoute la colonne `score` = P(classe 1) à partir du vecteur de probabilités."""
+    """Ajoute la colonne `score` = P(classe 1) à partir du vecteur de probabilités.
+
+    MLlib produit `probability` sous forme de vecteur [P(0), P(1)] ;
+    vector_to_array le convertit en tableau SQL pour en extraire l'indice 1.
+    """
     return pred.withColumn(SCORE, vector_to_array(F.col(prob_col))[1])
 
 
 def auc_scores(df: DataFrame, score: str = SCORE) -> dict[str, float]:
+    """AUC-PR et AUC-ROC exactes, calculées par l'évaluateur distribué de MLlib."""
     ev = BinaryClassificationEvaluator(rawPredictionCol=score, labelCol=LABEL)
     return {
         "auc_pr": ev.setMetricName("areaUnderPR").evaluate(df),
@@ -33,7 +38,13 @@ def auc_scores(df: DataFrame, score: str = SCORE) -> dict[str, float]:
 
 
 def score_histogram(df: DataFrame, score: str = SCORE, decimals: int = 4) -> list[tuple]:
-    """(seuil, nb_positifs, nb_négatifs) par valeur de score arrondie, décroissante."""
+    """(seuil, nb_positifs, nb_négatifs) par valeur de score arrondie, décroissante.
+
+    Arrondir à 4 décimales borne le résultat à au plus 10 001 lignes, quel que
+    soit le nombre de couples évalués : c'est ce qui permet de rapatrier
+    l'histogramme sur le driver. Le prix est une approximation négligeable des
+    courbes (les seuils sont espacés de 1e-4).
+    """
     rows = (
         df.groupBy(F.round(F.col(score), decimals).alias("s"))
         .agg(F.sum(LABEL).alias("pos"), F.sum(1 - F.col(LABEL)).alias("neg"))
@@ -44,7 +55,13 @@ def score_histogram(df: DataFrame, score: str = SCORE, decimals: int = 4) -> lis
 
 
 def curves(hist: list[tuple]) -> dict[str, list[float]]:
-    """Courbes PR et ROC (et F1 par seuil) à partir de l'histogramme des scores."""
+    """Courbes PR et ROC (et F1 par seuil) à partir de l'histogramme des scores.
+
+    Balayage cumulatif : l'histogramme est trié par score décroissant ; abaisser
+    le seuil jusqu'à la case s revient à prédire positif tout ce qui a un score
+    >= s. On accumule donc les positifs (tp) et les négatifs (fp) case par case,
+    et chaque case donne un point (précision, rappel, taux de faux positifs).
+    """
     total_pos = sum(h[1] for h in hist)
     total_neg = sum(h[2] for h in hist)
     tp = fp = 0
@@ -52,6 +69,7 @@ def curves(hist: list[tuple]) -> dict[str, list[float]]:
     for s, pos, neg in hist:
         tp += pos
         fp += neg
+        # Convention : précision 1 tant qu'aucune prédiction positive n'est faite
         prec = tp / (tp + fp) if tp + fp else 1.0
         rec = tp / total_pos if total_pos else 0.0
         out["thr"].append(s)
@@ -92,6 +110,11 @@ class ThresholdMetrics:
 
 
 def metrics_at_threshold(df: DataFrame, threshold: float, score: str = SCORE) -> ThresholdMetrics:
+    """Matrice de confusion et métriques dérivées pour un seuil donné.
+
+    Les quatre cases sont obtenues en une seule agrégation distribuée : avec
+    pred et label valant 0/1, pred·label vaut 1 exactement sur les vrais positifs, etc.
+    """
     pred = (F.col(score) >= threshold).cast("int")
     r = df.agg(
         F.sum(pred * F.col(LABEL)).alias("tp"),
@@ -111,6 +134,7 @@ def metrics_at_threshold(df: DataFrame, threshold: float, score: str = SCORE) ->
 def precision_at_k(df: DataFrame, ks: list[int], score: str = SCORE) -> dict[str, float]:
     """Précision parmi les k couples les mieux classés (ciblage marketing top-k)."""
     kmax = max(ks)
+    # orderBy + limit : Spark ne garde que les kmax meilleurs par partition (top-k)
     top = [r[LABEL] for r in df.orderBy(F.desc(score)).select(LABEL).limit(kmax).collect()]
     return {f"precision@{k}": sum(top[:k]) / k for k in ks}
 

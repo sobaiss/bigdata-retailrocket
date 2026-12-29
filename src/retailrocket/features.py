@@ -71,8 +71,17 @@ CATEGORICAL_FEATURES = ["item_root_cat"]
 # Propriétés des produits
 # ----------------------------------------------------------------------------
 def category_roots(cats: DataFrame, max_depth: int = 12) -> DataFrame:
-    """Pour chaque catégorie : sa catégorie racine et sa profondeur dans l'arbre."""
+    """Pour chaque catégorie : sa catégorie racine et sa profondeur dans l'arbre.
+
+    Remontée itérative de l'arbre (équivalent distribué d'un parcours récursif) :
+    chaque ligne garde `root` (dernier ancêtre atteint) et `cur` (le prochain
+    parent à visiter). À chaque tour, une jointure avec la table des parents
+    fait monter `cur` d'un niveau ; quand `cur` devient nul, la racine est
+    atteinte. On s'arrête dès que toutes les lignes sont à la racine.
+    """
+    # Table de correspondance « nœud -> son parent », petite : diffusée (broadcast)
     parents = cats.select(F.col("categoryid").alias("cur"), F.col("parentid").alias("next"))
+    # État initial : chaque catégorie est sa propre racine provisoire, profondeur 0
     cur = cats.select(
         "categoryid",
         F.col("categoryid").alias("root"),
@@ -80,6 +89,10 @@ def category_roots(cats: DataFrame, max_depth: int = 12) -> DataFrame:
         F.lit(0).alias("depth"),
     )
     for _ in range(max_depth):
+        # Si `cur` (parent) existe, il devient la nouvelle racine provisoire et on
+        # passe à son propre parent (`next`) ; la profondeur augmente de 1.
+        # localCheckpoint() matérialise le résultat et coupe le lignage : sans lui,
+        # le plan Spark grossirait d'une jointure à chaque itération.
         cur = (
             cur.join(F.broadcast(parents), "cur", "left")
             .select(
@@ -98,9 +111,16 @@ def category_roots(cats: DataFrame, max_depth: int = 12) -> DataFrame:
 
 
 def build_item_features(props: DataFrame, cats: DataFrame) -> DataFrame:
-    """Catégorie, prix (propriété 790) et disponibilité : première valeur connue."""
+    """Catégorie, prix (propriété 790) et disponibilité : première valeur connue.
+
+    Les propriétés sont des instantanés horodatés qui changent dans le temps.
+    Prendre la première valeur (la plus ancienne) évite d'utiliser une valeur
+    observée après l'interaction à prédire (fuite d'information).
+    """
     keep = props.filter(F.col("property").isin("categoryid", "790", "available"))
     w = Window.partitionBy("itemid", "property").orderBy("timestamp")
+    # row_number = 1 -> instantané le plus ancien de chaque (produit, propriété) ;
+    # pivot -> une colonne par propriété, une ligne par produit.
     first_vals = (
         keep.withColumn("rk", F.row_number().over(w))
         .filter(F.col("rk") == 1)
@@ -128,7 +148,15 @@ def build_item_features(props: DataFrame, cats: DataFrame) -> DataFrame:
 # Couples (visiteur, produit)
 # ----------------------------------------------------------------------------
 def add_point_in_time_stats(ev: DataFrame) -> DataFrame:
-    """Ajoute à chaque événement les cumuls visiteur et produit strictement antérieurs."""
+    """Ajoute à chaque événement les cumuls visiteur et produit strictement antérieurs.
+
+    Pour un événement e du visiteur v sur le produit i, `v_prev_*` résume tout ce
+    que v a fait AVANT e (tous produits confondus) et `i_prev_*` tout ce qui est
+    arrivé à i AVANT e (tous visiteurs confondus). Évaluées au premier
+    événement du couple (pair_rank = 1), ces valeurs sont exactement ce qui
+    était connu à t0 : aucune information future n'entre dans les variables.
+    """
+    # Indicateurs 0/1 par type d'événement, sommés ensuite dans les fenêtres
     is_view = (F.col("event") == "view").cast("int")
     is_cart = (F.col("event") == "addtocart").cast("int")
     is_tx = (F.col("event") == "transaction").cast("int")
@@ -139,11 +167,18 @@ def add_point_in_time_stats(ev: DataFrame) -> DataFrame:
     ev = ev.withColumn("is_view", is_view).withColumn("is_cart", is_cart).withColumn("is_tx", is_tx)
     ev = ev.withColumn("ev_order", ev_order)
 
+    # Rang de l'événement dans son couple ; first_touch = 1 sur le tout premier
+    # contact du couple. Sommer first_touch dans la fenêtre du visiteur compte
+    # les produits DISTINCTS déjà touchés (et, côté produit, les visiteurs
+    # distincts), sans recourir à un countDistinct impossible en fenêtre glissante.
     w_pair = Window.partitionBy("visitorid", "itemid").orderBy("timestamp", "ev_order")
     ev = ev.withColumn("pair_rank", F.row_number().over(w_pair)).withColumn(
         "first_touch", (F.col("pair_rank") == 1).cast("int")
     )
 
+    # Cadre de fenêtre « du début jusqu'à la ligne précédente » : -1 exclut la
+    # ligne courante, donc les cumuls portent strictement sur le passé.
+    # Sur la première ligne le cadre est vide : sum() renvoie NULL -> coalesce à 0.
     before = (Window.unboundedPreceding, -1)
     w_v = Window.partitionBy("visitorid").orderBy("timestamp", "ev_order").rowsBetween(*before)
     w_i = Window.partitionBy("itemid").orderBy("timestamp", "ev_order").rowsBetween(*before)
@@ -162,11 +197,21 @@ def add_point_in_time_stats(ev: DataFrame) -> DataFrame:
 
 
 def pair_window_features(ev: DataFrame, horizon_ms: int) -> DataFrame:
-    """Cible et variables comportementales du couple sur [t0, coupure)."""
+    """Cible et variables comportementales du couple sur [t0, coupure).
+
+    * t0    : première interaction du couple ; t_buy : premier achat (ou NULL).
+    * label : 1 si t_buy existe et tombe dans [t0, t0 + horizon].
+    * coupure = min(t_buy, t0 + horizon) : les variables du couple ne voient que
+      les événements antérieurs à l'achat (sinon le modèle « verrait » l'achat)
+      et à l'horizon (même fenêtre d'observation pour positifs et négatifs).
+    """
     bounds = ev.groupBy("visitorid", "itemid").agg(
         F.min("timestamp").alias("t0"),
+        # min d'une expression NULL hors achats = date du premier achat
         F.min(F.when(F.col("is_tx") == 1, F.col("timestamp"))).alias("t_buy"),
     )
+    # 2**62 : sentinelle « +infini » quand il n'y a pas d'achat (least ignore
+    # alors t_buy et retient t0 + horizon).
     bounds = bounds.withColumn(
         LABEL,
         (F.col("t_buy").isNotNull() & (F.col("t_buy") <= F.col("t0") + horizon_ms)).cast("int"),
@@ -175,6 +220,7 @@ def pair_window_features(ev: DataFrame, horizon_ms: int) -> DataFrame:
         F.least(F.coalesce(F.col("t_buy"), F.lit(2**62)), F.col("t0") + horizon_ms),
     )
 
+    # Événements observables : vues et paniers strictement avant la coupure
     obs = (
         ev.filter(F.col("is_tx") == 0)
         .select("visitorid", "itemid", "timestamp", "is_view", "is_cart")
@@ -183,6 +229,9 @@ def pair_window_features(ev: DataFrame, horizon_ms: int) -> DataFrame:
     )
     w = Window.partitionBy("visitorid", "itemid").orderBy("timestamp")
     gap_ms = config.SESSION_GAP_MINUTES * 60_000
+    # Sessionisation : un événement ouvre une nouvelle session si plus de 30 min
+    # le séparent du précédent (lag). Le premier événement n'a pas de précédent
+    # (lag NULL) : coalesce à 1, il ouvre la première session.
     obs = obs.withColumn(
         "new_session",
         F.coalesce(
@@ -197,15 +246,25 @@ def pair_window_features(ev: DataFrame, horizon_ms: int) -> DataFrame:
         ((F.max("timestamp") - F.min("timestamp")) / 60_000.0).alias("p_duration_min"),
         F.min(F.when(F.col("is_cart") == 1, F.col("timestamp"))).alias("t_first_cart"),
     )
+    # Jointure gauche : un couple dont le premier événement est un achat n'a
+    # aucun événement observable (il est filtré ensuite dans build_pairs).
     return bounds.join(agg, ["visitorid", "itemid"], "left")
 
 
 def build_pairs(ev: DataFrame, items: DataFrame) -> tuple[DataFrame, dict]:
+    """Assemble la table d'apprentissage : une ligne par couple (visiteur, produit).
+
+    Combine (1) le contexte visiteur/produit à t0, (2) la fenêtre du couple et sa
+    cible, (3) les taux produit lissés, (4) les variables temporelles, (5) les
+    propriétés produit, puis attribue à chaque couple sa partition train/test.
+    """
     stats: dict = {}
     horizon_ms = config.LABEL_HORIZON_DAYS * 86_400_000
     max_ts = ev.agg(F.max("timestamp")).first()[0]
 
+    # persist : `ev` enrichi est relu trois fois (first, fenêtre du couple, prior)
     ev = add_point_in_time_stats(ev).persist()
+    # Contexte à t0 = valeurs point-in-time du premier événement du couple
     first = ev.filter(F.col("pair_rank") == 1).select(
         "visitorid",
         "itemid",
@@ -243,12 +302,17 @@ def build_pairs(ev: DataFrame, items: DataFrame) -> tuple[DataFrame, dict]:
         .first()
     )
     stats["prior_cart_rate"], stats["prior_buy_rate"] = prior["cart"], prior["buy"]
+    # Lissage bayésien des taux produit : (k + a·prior) / (n + a), où k = paniers
+    # (ou achats) et n = vues antérieures. Un produit jamais vu prend le taux
+    # global (prior) ; plus il a de vues, plus son taux propre domine. Évite
+    # qu'un produit vu 1 fois et acheté 1 fois ait un taux de 100 %.
     a = config.RATE_SMOOTHING
     horizon_min = horizon_ms / 60_000.0
     t0_ts = F.timestamp_millis("t0")
 
     pairs = (
         pairs.withColumn("p_has_cart", (F.col("p_n_carts") > 0).cast("int"))
+        # Sans panier : valeur « au-delà de l'horizon » plutôt que NULL
         .withColumn(
             "p_min_to_first_cart",
             F.coalesce((F.col("t_first_cart") - F.col("t0")) / 60_000.0, F.lit(horizon_min)),
@@ -271,6 +335,8 @@ def build_pairs(ev: DataFrame, items: DataFrame) -> tuple[DataFrame, dict]:
         .withColumn("t0_is_weekend", F.col("t0_dow").isin(1, 7).cast("int"))
     )
 
+    # Propriétés produit ; les produits absents du fichier de propriétés
+    # reçoivent des valeurs sentinelles (-1, « unknown ») et un indicateur.
     pairs = (
         pairs.join(items, "itemid", "left")
         .withColumn("item_has_props", F.col("item_root_cat").isNotNull().cast("int"))
@@ -281,7 +347,12 @@ def build_pairs(ev: DataFrame, items: DataFrame) -> tuple[DataFrame, dict]:
         .withColumn("item_root_cat", F.coalesce(F.col("item_root_cat"), F.lit("unknown")))
     )
 
-    # Découpage temporel
+    # Découpage temporel :
+    #   train    : t0 < TRAIN_END_DATE
+    #   tampon   : [TRAIN_END_DATE, TEST_START_DATE) -> exclu, couvre l'horizon de
+    #              7 jours pour que les cibles du train ne chevauchent pas le test
+    #   test     : t0 dans [TEST_START_DATE, max_ts - horizon) ; la borne haute
+    #              garantit 7 jours complets d'observation pour chaque cible
     test_start_ms = _date_ms(config.TEST_START_DATE)
     test_end_ms = max_ts - horizon_ms
     pairs = pairs.withColumn(
@@ -302,6 +373,7 @@ def build_pairs(ev: DataFrame, items: DataFrame) -> tuple[DataFrame, dict]:
 
 
 def _date_ms(d: str) -> int:
+    """Date ISO (« 2015-08-15 ») -> millisecondes epoch UTC, l'unité des timestamps."""
     return int(datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp() * 1000)
 
 
@@ -313,6 +385,7 @@ def run(spark: SparkSession) -> dict:
     with Timer("item_features"):
         items = build_item_features(props, cats)
         items.write.mode("overwrite").parquet(str(config.ITEM_FEATURES_PARQUET))
+    # Relecture depuis Parquet : repart d'un plan court au lieu de recalculer
     items = spark.read.parquet(str(config.ITEM_FEATURES_PARQUET))
 
     with Timer("pairs"):
