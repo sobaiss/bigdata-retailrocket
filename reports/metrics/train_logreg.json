@@ -1,0 +1,71 @@
+{
+  "name": "logreg",
+  "label": "Régression logistique",
+  "tuner": "CrossValidator",
+  "grid": [
+    {
+      "regParam": 0.0,
+      "elasticNetParam": 0.0,
+      "auc_pr": 0.3494957718688028
+    },
+    {
+      "regParam": 0.0,
+      "elasticNetParam": 0.5,
+      "auc_pr": 0.3494959121867822
+    },
+    {
+      "regParam": 1e-05,
+      "elasticNetParam": 0.0,
+      "auc_pr": 0.3500618625127303
+    },
+    {
+      "regParam": 1e-05,
+      "elasticNetParam": 0.5,
+      "auc_pr": 0.3419090188903115
+    },
+    {
+      "regParam": 0.0001,
+      "elasticNetParam": 0.0,
+      "auc_pr": 0.34933759113747637
+    },
+    {
+      "regParam": 0.0001,
+      "elasticNetParam": 0.5,
+      "auc_pr": 0.34386838623895705
+    },
+    {
+      "regParam": 0.001,
+      "elasticNetParam": 0.0,
+      "auc_pr": 0.34202848169246963
+    },
+    {
+      "regParam": 0.001,
+      "elasticNetParam": 0.5,
+      "auc_pr": 0.3358816614396741
+    },
+    {
+      "regParam": 0.01,
+      "elasticNetParam": 0.0,
+      "auc_pr": 0.3295294077938517
+    },
+    {
+      "regParam": 0.01,
+      "elasticNetParam": 0.5,
+      "auc_pr": 0.3213315912450098
+    }
+  ],
+  "best_params": {
+    "regParam": 1e-05,
+    "elasticNetParam": 0.0
+  },
+  "fixed_params": {
+    "maxIter": 100,
+    "standardization": false
+  },
+  "tuning_time_s": 146.17892025003675,
+  "train_time_s": 5.823508667002898,
+  "threshold": 0.9748,
+  "val_f1": 0.4521795705920625,
+  "val_auc_pr": 0.361739387026565,
+  "val_auc_roc": 0.977233190912422
+}

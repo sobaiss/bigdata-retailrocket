@@ -1,0 +1,69 @@
+{
+  "name": "gbt",
+  "label": "Gradient-Boosted Trees",
+  "tuner": "TrainValidationSplit",
+  "grid": [
+    {
+      "maxIter": 50,
+      "maxDepth": 4,
+      "auc_pr": 0.48170803571464177
+    },
+    {
+      "maxIter": 50,
+      "maxDepth": 6,
+      "auc_pr": 0.49293987207688206
+    },
+    {
+      "maxIter": 50,
+      "maxDepth": 8,
+      "auc_pr": 0.4972012611301017
+    },
+    {
+      "maxIter": 100,
+      "maxDepth": 4,
+      "auc_pr": 0.4873875011316771
+    },
+    {
+      "maxIter": 100,
+      "maxDepth": 6,
+      "auc_pr": 0.4951852784523126
+    },
+    {
+      "maxIter": 100,
+      "maxDepth": 8,
+      "auc_pr": 0.49952562444006354
+    },
+    {
+      "maxIter": 200,
+      "maxDepth": 4,
+      "auc_pr": 0.4802673938950847
+    },
+    {
+      "maxIter": 200,
+      "maxDepth": 6,
+      "auc_pr": 0.4976534645337078
+    },
+    {
+      "maxIter": 200,
+      "maxDepth": 8,
+      "auc_pr": 0.5043251523150418
+    }
+  ],
+  "best_params": {
+    "maxIter": 200,
+    "maxDepth": 8
+  },
+  "fixed_params": {
+    "minInstancesPerNode": 20,
+    "seed": 42,
+    "stepSize": 0.1,
+    "subsamplingRate": 0.8
+  },
+  "tuning_parallelism": 1,
+  "tuning_time_s": 606.2825939999893,
+  "train_time_s": 121.46712916699471,
+  "threshold": 0.9737,
+  "val_f1": 0.5118155619596542,
+  "val_auc_pr": 0.49061024789092544,
+  "val_auc_roc": 0.9753125796085154
+}

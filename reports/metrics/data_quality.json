@@ -1,0 +1,59 @@
+{
+  "events": {
+    "raw_rows": 2756101,
+    "null_counts": {
+      "timestamp": 0,
+      "visitorid": 0,
+      "event": 0,
+      "itemid": 0,
+      "transactionid": 2733644
+    },
+    "raw_events_by_type": {
+      "transaction": 22457,
+      "view": 2664312,
+      "addtocart": 69332
+    },
+    "invalid_rows": 0,
+    "exact_duplicates": 460,
+    "transaction_without_id": 0,
+    "non_transaction_with_id": 0,
+    "events_per_visitor_quantiles": {
+      "p50": 1,
+      "p90": 3,
+      "p99": 13,
+      "p99.9": 46
+    },
+    "events_per_visitor_max": 7757,
+    "outlier_threshold_events": 1000,
+    "outlier_visitors": 30,
+    "outlier_events_removed": 61183,
+    "outlier_transactions_removed": 3386,
+    "clean_rows": 2694458,
+    "period_utc": [
+      "2015-05-03 03:00:04",
+      "2015-09-18 02:59:47"
+    ]
+  },
+  "item_properties": {
+    "raw_rows": 20275902,
+    "null_counts": {
+      "timestamp": 0,
+      "itemid": 0,
+      "property": 0,
+      "value": 0
+    },
+    "exact_duplicates": 0,
+    "distinct_items": 417053,
+    "distinct_properties": 1104,
+    "clean_rows": 20275902
+  },
+  "category_tree": {
+    "rows": 1669,
+    "roots": 25,
+    "null_counts": {
+      "categoryid": 0,
+      "parentid": 25
+    },
+    "clean_rows": 1669
+  }
+}

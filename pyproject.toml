@@ -1,0 +1,45 @@
+[project]
+name = "retailrocket"
+version = "0.1.0"
+description = "Prédiction de l'intention d'achat (visiteur, produit) sur le dataset Retailrocket avec PySpark / Spark MLlib"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "matplotlib>=3.10.8",
+    "pyspark>=4.0",
+]
+
+[project.scripts]
+rr-download = "retailrocket.dataset:download_main"
+rr-dataset = "retailrocket.dataset:main"
+rr-eda = "retailrocket.eda:main"
+rr-features = "retailrocket.features:main"
+rr-train = "retailrocket.modeling.train:main"
+rr-evaluate = "retailrocket.modeling.evaluate:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+report = [
+    "typst>=0.15.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/retailrocket"]
+
+[tool.ruff]
+line-length = 100
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # longueur gérée par ruff format
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

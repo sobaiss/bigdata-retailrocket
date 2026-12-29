@@ -1,0 +1,67 @@
+{
+  "events_by_type": {
+    "transaction": 19071,
+    "view": 2610839,
+    "addtocart": 64548
+  },
+  "n_events": 2694458,
+  "n_visitors": 1407550,
+  "n_items": 233639,
+  "n_transactions": 14880,
+  "visitors_funnel": {
+    "visitors": 1407550,
+    "with_cart": 37693,
+    "with_purchase": 11693
+  },
+  "days": 139,
+  "events_per_visitor_quantiles": {
+    "p50": 1,
+    "p75": 2,
+    "p90": 3,
+    "p99": 13
+  },
+  "views_per_item_quantiles": {
+    "p50": 3,
+    "p75": 8,
+    "p90": 24,
+    "p99": 135
+  },
+  "visitors_single_event_share": 0.7115846683954389,
+  "views_share_top1pct_items": 0.22637320799942087,
+  "views_share_top10pct_items": 0.6336472681770113,
+  "time_to_purchase_hours_quantiles": {
+    "p50": 0.17783972222222222,
+    "p75": 0.7677811111111111,
+    "p90": 20.222908333333333,
+    "p95": 74.39997,
+    "p99": 479.5004263888889
+  },
+  "share_purchases_within_7d": 0.9712624584717608,
+  "pairs_by_split": {
+    "train": {
+      "n": 1643841,
+      "pos": 13353,
+      "rate": 0.0081230483970165
+    },
+    "test": {
+      "n": 279191,
+      "pos": 2200,
+      "rate": 0.007879910169024073
+    },
+    "excluded": {
+      "n": 186220,
+      "pos": 1430,
+      "rate": 0.007679089249275051
+    }
+  },
+  "conversion_by_cart": {
+    "Non": {
+      "n": 1599604,
+      "rate": 0.0007345568028086952
+    },
+    "Oui": {
+      "n": 44237,
+      "rate": 0.2752899156814431
+    }
+  }
+}

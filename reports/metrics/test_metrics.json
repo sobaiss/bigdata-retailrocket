@@ -1,0 +1,724 @@
+{
+  "spark_version": "4.3.0",
+  "pairs_with_props_share": 0.8972034786732618,
+  "n_test": 279191,
+  "prevalence": 0.007879910169024073,
+  "best_model": "gbt",
+  "results": {
+    "majority": {
+      "auc_pr": 0.007879910169024073,
+      "auc_roc": 0.5,
+      "average_precision": 0.007879910169024073,
+      "threshold": 0.5,
+      "tp": 0,
+      "fp": 0,
+      "tn": 276991,
+      "fn": 2200,
+      "accuracy": 0.9921200898309759,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "precision@100": 0.0,
+      "precision@500": 0.008,
+      "precision@1000": 0.008
+    },
+    "cart_rule": {
+      "auc_pr": 0.24078336065195102,
+      "auc_roc": 0.9383560747461108,
+      "average_precision": 0.22823167769179328,
+      "threshold": 0.5,
+      "tp": 1975,
+      "fp": 5821,
+      "tn": 271170,
+      "fn": 225,
+      "accuracy": 0.978344574144582,
+      "precision": 0.2533350436121088,
+      "recall": 0.8977272727272727,
+      "f1": 0.3951580632252902,
+      "precision@100": 0.28,
+      "precision@500": 0.246,
+      "precision@1000": 0.253
+    },
+    "logreg": {
+      "auc_pr": 0.33484096230728816,
+      "auc_roc": 0.9752470099947456,
+      "average_precision": 0.338965263203537,
+      "threshold": 0.9748,
+      "tp": 1372,
+      "fp": 3178,
+      "tn": 273813,
+      "fn": 828,
+      "accuracy": 0.985651399937677,
+      "precision": 0.30153846153846153,
+      "recall": 0.6236363636363637,
+      "f1": 0.4065185185185185,
+      "precision@100": 0.62,
+      "precision@500": 0.494,
+      "precision@1000": 0.426,
+      "inference_time_s": 1.0781505419872701
+    },
+    "rf": {
+      "auc_pr": 0.3988918303609325,
+      "auc_roc": 0.9747117070754842,
+      "average_precision": 0.4022790439464932,
+      "threshold": 0.9576,
+      "tp": 1326,
+      "fp": 2300,
+      "tn": 274691,
+      "fn": 874,
+      "accuracy": 0.988631438692508,
+      "precision": 0.36569222283507996,
+      "recall": 0.6027272727272728,
+      "f1": 0.45520082389289396,
+      "precision@100": 0.74,
+      "precision@500": 0.576,
+      "precision@1000": 0.503,
+      "inference_time_s": 1.011003332969267
+    },
+    "gbt": {
+      "auc_pr": 0.421124346184936,
+      "auc_roc": 0.9658716323569422,
+      "average_precision": 0.4213429486332965,
+      "threshold": 0.9737,
+      "tp": 1247,
+      "fp": 1958,
+      "tn": 275033,
+      "fn": 953,
+      "accuracy": 0.9895734461354413,
+      "precision": 0.3890795631825273,
+      "recall": 0.5668181818181818,
+      "f1": 0.4614246068455134,
+      "precision@100": 0.75,
+      "precision@500": 0.626,
+      "precision@1000": 0.542,
+      "inference_time_s": 2.4891406670212746
+    }
+  },
+  "train": {
+    "logreg": {
+      "name": "logreg",
+      "label": "Régression logistique",
+      "tuner": "CrossValidator",
+      "grid": [
+        {
+          "regParam": 0.0,
+          "elasticNetParam": 0.0,
+          "auc_pr": 0.3494957718688028
+        },
+        {
+          "regParam": 0.0,
+          "elasticNetParam": 0.5,
+          "auc_pr": 0.3494959121867822
+        },
+        {
+          "regParam": 1e-05,
+          "elasticNetParam": 0.0,
+          "auc_pr": 0.3500618625127303
+        },
+        {
+          "regParam": 1e-05,
+          "elasticNetParam": 0.5,
+          "auc_pr": 0.3419090188903115
+        },
+        {
+          "regParam": 0.0001,
+          "elasticNetParam": 0.0,
+          "auc_pr": 0.34933759113747637
+        },
+        {
+          "regParam": 0.0001,
+          "elasticNetParam": 0.5,
+          "auc_pr": 0.34386838623895705
+        },
+        {
+          "regParam": 0.001,
+          "elasticNetParam": 0.0,
+          "auc_pr": 0.34202848169246963
+        },
+        {
+          "regParam": 0.001,
+          "elasticNetParam": 0.5,
+          "auc_pr": 0.3358816614396741
+        },
+        {
+          "regParam": 0.01,
+          "elasticNetParam": 0.0,
+          "auc_pr": 0.3295294077938517
+        },
+        {
+          "regParam": 0.01,
+          "elasticNetParam": 0.5,
+          "auc_pr": 0.3213315912450098
+        }
+      ],
+      "best_params": {
+        "regParam": 1e-05,
+        "elasticNetParam": 0.0
+      },
+      "fixed_params": {
+        "maxIter": 100,
+        "standardization": false
+      },
+      "tuning_time_s": 146.17892025003675,
+      "train_time_s": 5.823508667002898,
+      "threshold": 0.9748,
+      "val_f1": 0.4521795705920625,
+      "val_auc_pr": 0.361739387026565,
+      "val_auc_roc": 0.977233190912422
+    },
+    "rf": {
+      "name": "rf",
+      "label": "Forêt aléatoire",
+      "tuner": "TrainValidationSplit",
+      "grid": [
+        {
+          "numTrees": 50,
+          "maxDepth": 8,
+          "auc_pr": 0.46390104171663293
+        },
+        {
+          "numTrees": 50,
+          "maxDepth": 12,
+          "auc_pr": 0.4839073903888475
+        },
+        {
+          "numTrees": 50,
+          "maxDepth": 16,
+          "auc_pr": 0.47971849752902435
+        },
+        {
+          "numTrees": 100,
+          "maxDepth": 8,
+          "auc_pr": 0.46961289206719875
+        },
+        {
+          "numTrees": 100,
+          "maxDepth": 12,
+          "auc_pr": 0.4819444896121899
+        },
+        {
+          "numTrees": 100,
+          "maxDepth": 16,
+          "auc_pr": 0.4833545195890287
+        }
+      ],
+      "best_params": {
+        "numTrees": 50,
+        "maxDepth": 12
+      },
+      "fixed_params": {
+        "featureSubsetStrategy": "sqrt",
+        "minInstancesPerNode": 20,
+        "seed": 42,
+        "subsamplingRate": 0.7
+      },
+      "tuning_time_s": 232.91087308397982,
+      "train_time_s": 27.245595125015825,
+      "threshold": 0.9576,
+      "val_f1": 0.4967595025398493,
+      "val_auc_pr": 0.46347601501869107,
+      "val_auc_roc": 0.9790512412539293
+    },
+    "gbt": {
+      "name": "gbt",
+      "label": "Gradient-Boosted Trees",
+      "tuner": "TrainValidationSplit",
+      "grid": [
+        {
+          "maxIter": 50,
+          "maxDepth": 4,
+          "auc_pr": 0.48170803571464177
+        },
+        {
+          "maxIter": 50,
+          "maxDepth": 6,
+          "auc_pr": 0.49293987207688206
+        },
+        {
+          "maxIter": 50,
+          "maxDepth": 8,
+          "auc_pr": 0.4972012611301017
+        },
+        {
+          "maxIter": 100,
+          "maxDepth": 4,
+          "auc_pr": 0.4873875011316771
+        },
+        {
+          "maxIter": 100,
+          "maxDepth": 6,
+          "auc_pr": 0.4951852784523126
+        },
+        {
+          "maxIter": 100,
+          "maxDepth": 8,
+          "auc_pr": 0.49952562444006354
+        },
+        {
+          "maxIter": 200,
+          "maxDepth": 4,
+          "auc_pr": 0.4802673938950847
+        },
+        {
+          "maxIter": 200,
+          "maxDepth": 6,
+          "auc_pr": 0.4976534645337078
+        },
+        {
+          "maxIter": 200,
+          "maxDepth": 8,
+          "auc_pr": 0.5043251523150418
+        }
+      ],
+      "best_params": {
+        "maxIter": 200,
+        "maxDepth": 8
+      },
+      "fixed_params": {
+        "minInstancesPerNode": 20,
+        "seed": 42,
+        "stepSize": 0.1,
+        "subsamplingRate": 0.8
+      },
+      "tuning_parallelism": 1,
+      "tuning_time_s": 606.2825939999893,
+      "train_time_s": 121.46712916699471,
+      "threshold": 0.9737,
+      "val_f1": 0.5118155619596542,
+      "val_auc_pr": 0.49061024789092544,
+      "val_auc_roc": 0.9753125796085154
+    }
+  },
+  "feature_importance": {
+    "logreg": [
+      [
+        "log_v_prev_events",
+        1.7900395000774223
+      ],
+      [
+        "log_i_prev_visitors",
+        -1.7254313214810364
+      ],
+      [
+        "log_i_prev_views",
+        1.5945983503412255
+      ],
+      [
+        "p_has_cart",
+        1.2981532195100733
+      ],
+      [
+        "log_v_prev_items",
+        -1.0983274686451678
+      ],
+      [
+        "log_v_prev_views",
+        -0.8137809685702992
+      ],
+      [
+        "log_p_n_events",
+        0.7968824087894092
+      ],
+      [
+        "item_available",
+        0.6185805386612393
+      ],
+      [
+        "item_root_cat_ohe_1394",
+        -0.37434748103806964
+      ],
+      [
+        "item_log_price",
+        -0.34061024565682163
+      ],
+      [
+        "log_p_n_carts",
+        -0.3319493826308923
+      ],
+      [
+        "log_p_n_views",
+        -0.28041791127544835
+      ],
+      [
+        "log_i_prev_carts",
+        0.24867709872347746
+      ],
+      [
+        "p_min_to_first_cart",
+        0.24555102102961196
+      ],
+      [
+        "log_p_n_sessions",
+        -0.24373889234730323
+      ],
+      [
+        "log_v_prev_purchases",
+        0.20516764483738167
+      ],
+      [
+        "item_root_cat_ohe_755",
+        -0.1537336620897826
+      ],
+      [
+        "log_p_duration_min",
+        0.1512767749992692
+      ],
+      [
+        "item_root_cat_ohe_140",
+        0.13562987829991907
+      ],
+      [
+        "i_buy_rate",
+        0.11809015841470605
+      ]
+    ],
+    "rf": [
+      [
+        "p_min_to_first_cart",
+        0.2494226353399937
+      ],
+      [
+        "p_has_cart",
+        0.21851003072420158
+      ],
+      [
+        "log_p_n_carts",
+        0.2069339552180268
+      ],
+      [
+        "log_p_duration_min",
+        0.08917203008366567
+      ],
+      [
+        "log_p_n_events",
+        0.061875291588962815
+      ],
+      [
+        "log_p_n_views",
+        0.034327030252959315
+      ],
+      [
+        "item_available",
+        0.02063418341488021
+      ],
+      [
+        "log_v_prev_carts",
+        0.01958852324324568
+      ],
+      [
+        "i_cart_rate",
+        0.014723948847815275
+      ],
+      [
+        "log_i_prev_carts",
+        0.011686078043539149
+      ],
+      [
+        "log_v_prev_events",
+        0.010021932911287966
+      ],
+      [
+        "i_buy_rate",
+        0.009573122630450416
+      ],
+      [
+        "log_v_prev_purchases",
+        0.007230061479879301
+      ],
+      [
+        "item_log_price",
+        0.004847628221105176
+      ],
+      [
+        "log_v_days_since_first",
+        0.004067947459412773
+      ],
+      [
+        "log_v_prev_views",
+        0.003934725500548044
+      ],
+      [
+        "log_i_prev_purchases",
+        0.0035870240792947048
+      ],
+      [
+        "t0_hour",
+        0.00357934291639809
+      ],
+      [
+        "log_i_prev_views",
+        0.0033789006485026606
+      ],
+      [
+        "log_i_prev_visitors",
+        0.003350120074945929
+      ]
+    ],
+    "gbt": [
+      [
+        "log_p_n_carts",
+        0.29009629406603993
+      ],
+      [
+        "p_has_cart",
+        0.1771473110848321
+      ],
+      [
+        "item_log_price",
+        0.05947413968164135
+      ],
+      [
+        "t0_hour",
+        0.05473667663430567
+      ],
+      [
+        "i_cart_rate",
+        0.04069925665178255
+      ],
+      [
+        "log_i_prev_visitors",
+        0.03792358463856974
+      ],
+      [
+        "log_p_duration_min",
+        0.036348265796221774
+      ],
+      [
+        "i_buy_rate",
+        0.034456820323049225
+      ],
+      [
+        "t0_dow",
+        0.030553879005386204
+      ],
+      [
+        "log_i_prev_views",
+        0.027776383144629973
+      ],
+      [
+        "log_v_days_since_first",
+        0.021662716953093974
+      ],
+      [
+        "item_available",
+        0.016600150468428665
+      ],
+      [
+        "log_i_prev_carts",
+        0.016366120944063128
+      ],
+      [
+        "log_v_prev_carts",
+        0.014483953396942282
+      ],
+      [
+        "log_p_n_views",
+        0.012230747798049578
+      ],
+      [
+        "item_cat_depth",
+        0.011999006476649884
+      ],
+      [
+        "log_v_prev_items",
+        0.01197522847733379
+      ],
+      [
+        "log_v_prev_views",
+        0.011529018503436145
+      ],
+      [
+        "log_v_prev_events",
+        0.01033115908657713
+      ],
+      [
+        "log_i_prev_purchases",
+        0.009974277288943768
+      ]
+    ]
+  },
+  "error_analysis": {
+    "segments": {
+      "panier": [
+        {
+          "k": "avec panier",
+          "n": 7796,
+          "pos": 1975,
+          "tp": 1247,
+          "fp": 1958,
+          "fn": 728,
+          "recall": 0.6313924050632911,
+          "precision": 0.3890795631825273
+        },
+        {
+          "k": "sans panier",
+          "n": 271395,
+          "pos": 225,
+          "tp": 0,
+          "fp": 0,
+          "fn": 225,
+          "recall": 0.0,
+          "precision": null
+        }
+      ],
+      "visiteur": [
+        {
+          "k": "connu",
+          "n": 91551,
+          "pos": 1144,
+          "tp": 606,
+          "fp": 868,
+          "fn": 538,
+          "recall": 0.5297202797202797,
+          "precision": 0.41112618724559025
+        },
+        {
+          "k": "nouveau",
+          "n": 187640,
+          "pos": 1056,
+          "tp": 641,
+          "fp": 1090,
+          "fn": 415,
+          "recall": 0.6070075757575758,
+          "precision": 0.37030618139803584
+        }
+      ],
+      "vues": [
+        {
+          "k": "0",
+          "n": 2012,
+          "pos": 285,
+          "tp": 42,
+          "fp": 48,
+          "fn": 243,
+          "recall": 0.14736842105263157,
+          "precision": 0.4666666666666667
+        },
+        {
+          "k": "1",
+          "n": 241881,
+          "pos": 1053,
+          "tp": 660,
+          "fp": 1114,
+          "fn": 393,
+          "recall": 0.6267806267806267,
+          "precision": 0.37204058624577224
+        },
+        {
+          "k": "2-3",
+          "n": 31184,
+          "pos": 658,
+          "tp": 420,
+          "fp": 614,
+          "fn": 238,
+          "recall": 0.6382978723404256,
+          "precision": 0.40618955512572535
+        },
+        {
+          "k": "4+",
+          "n": 4114,
+          "pos": 204,
+          "tp": 125,
+          "fp": 182,
+          "fn": 79,
+          "recall": 0.6127450980392157,
+          "precision": 0.40716612377850164
+        }
+      ],
+      "achats_passes": [
+        {
+          "k": "déjà acheteur",
+          "n": 4705,
+          "pos": 340,
+          "tp": 259,
+          "fp": 131,
+          "fn": 81,
+          "recall": 0.7617647058823529,
+          "precision": 0.6641025641025641
+        },
+        {
+          "k": "jamais acheté",
+          "n": 274486,
+          "pos": 1860,
+          "tp": 988,
+          "fp": 1827,
+          "fn": 872,
+          "recall": 0.5311827956989247,
+          "precision": 0.35097690941385434
+        }
+      ],
+      "propriétés": [
+        {
+          "k": "connues",
+          "n": 248800,
+          "pos": 2165,
+          "tp": 1227,
+          "fp": 1904,
+          "fn": 938,
+          "recall": 0.566743648960739,
+          "precision": 0.3918875758543596
+        },
+        {
+          "k": "inconnues",
+          "n": 30391,
+          "pos": 35,
+          "tp": 20,
+          "fp": 54,
+          "fn": 15,
+          "recall": 0.5714285714285714,
+          "precision": 0.2702702702702703
+        }
+      ]
+    },
+    "profiles": {
+      "FN": {
+        "kind": "FN",
+        "n": 953,
+        "p_n_views": 1.5309548793284364,
+        "p_n_carts": 0.8467995802728226,
+        "p_duration_min": 218.05590802728221,
+        "v_prev_events": 11.502623294858342,
+        "v_prev_purchases": 0.5299055613850997,
+        "i_prev_views": 122.95592864637986,
+        "i_buy_rate": 0.015301111778287859,
+        "p_has_cart": 0.7639034627492131
+      },
+      "TP": {
+        "kind": "TP",
+        "n": 1247,
+        "p_n_views": 1.8315958299919808,
+        "p_n_carts": 1.0449077786688052,
+        "p_duration_min": 300.8972106388666,
+        "v_prev_events": 47.156375300721734,
+        "v_prev_purchases": 3.9951884522854852,
+        "i_prev_views": 113.86527666399358,
+        "i_buy_rate": 0.01658873283006964,
+        "p_has_cart": 1.0
+      },
+      "FP": {
+        "kind": "FP",
+        "n": 1958,
+        "p_n_views": 1.7727272727272727,
+        "p_n_carts": 1.034729315628192,
+        "p_duration_min": 289.3392522216549,
+        "v_prev_events": 13.340653728294178,
+        "v_prev_purchases": 0.9269662921348315,
+        "i_prev_views": 105.07303370786516,
+        "i_buy_rate": 0.01540266273131687,
+        "p_has_cart": 1.0
+      },
+      "TN": {
+        "kind": "TN",
+        "n": 275033,
+        "p_n_views": 1.1821454152774393,
+        "p_n_carts": 0.015681754553089993,
+        "p_duration_min": 95.88960482663293,
+        "v_prev_events": 6.284889449629681,
+        "v_prev_purchases": 0.1251340748201125,
+        "i_prev_views": 97.31419502386986,
+        "i_buy_rate": 0.007449234473444168,
+        "p_has_cart": 0.014045587256801911
+      }
+    }
+  }
+}

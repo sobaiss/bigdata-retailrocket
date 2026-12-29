@@ -1,0 +1,28 @@
+{
+  "pairs_total": 2109810,
+  "pairs_first_event_transaction": 558,
+  "prior_cart_rate": 0.024456388525577046,
+  "prior_buy_rate": 0.007310248269992882,
+  "test_end_utc": "2015-09-11T02:59:47.788000+00:00",
+  "splits": {
+    "train": {
+      "split": "train",
+      "n": 1643841,
+      "pos": 13353,
+      "pos_rate": 0.0081230483970165
+    },
+    "test": {
+      "split": "test",
+      "n": 279191,
+      "pos": 2200,
+      "pos_rate": 0.007879910169024073
+    },
+    "excluded": {
+      "split": "excluded",
+      "n": 186220,
+      "pos": 1430,
+      "pos_rate": 0.007679089249275051
+    }
+  },
+  "n_items_with_props": 417053
+}

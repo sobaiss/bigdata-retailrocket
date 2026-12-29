@@ -1,0 +1,53 @@
+{
+  "name": "rf",
+  "label": "Forêt aléatoire",
+  "tuner": "TrainValidationSplit",
+  "grid": [
+    {
+      "numTrees": 50,
+      "maxDepth": 8,
+      "auc_pr": 0.46390104171663293
+    },
+    {
+      "numTrees": 50,
+      "maxDepth": 12,
+      "auc_pr": 0.4839073903888475
+    },
+    {
+      "numTrees": 50,
+      "maxDepth": 16,
+      "auc_pr": 0.47971849752902435
+    },
+    {
+      "numTrees": 100,
+      "maxDepth": 8,
+      "auc_pr": 0.46961289206719875
+    },
+    {
+      "numTrees": 100,
+      "maxDepth": 12,
+      "auc_pr": 0.4819444896121899
+    },
+    {
+      "numTrees": 100,
+      "maxDepth": 16,
+      "auc_pr": 0.4833545195890287
+    }
+  ],
+  "best_params": {
+    "numTrees": 50,
+    "maxDepth": 12
+  },
+  "fixed_params": {
+    "featureSubsetStrategy": "sqrt",
+    "minInstancesPerNode": 20,
+    "seed": 42,
+    "subsamplingRate": 0.7
+  },
+  "tuning_time_s": 232.91087308397982,
+  "train_time_s": 27.245595125015825,
+  "threshold": 0.9576,
+  "val_f1": 0.4967595025398493,
+  "val_auc_pr": 0.46347601501869107,
+  "val_auc_roc": 0.9790512412539293
+}
